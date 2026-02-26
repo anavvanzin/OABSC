@@ -13,7 +13,6 @@ import {
   MapPin,
   LayoutDashboard,
   Map as MapIcon,
-  Zap,
   MessageSquare,
   Send,
   Loader2,
@@ -24,13 +23,15 @@ import {
   Check,
   Eye,
   Building2,
-  Info
+  Info,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { masterData, Entity } from './data';
-import { fastAIChat } from './services/geminiService';
 import Markdown from 'react-markdown';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -54,120 +55,6 @@ const Badge = ({ status }: { status: Entity['statusConfiabilidade'] }) => {
     <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${styles[status]}`}>
       {status}
     </span>
-  );
-};
-
-const FastAIChat = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) => {
-  const [messages, setMessages] = useState<{ role: 'user' | 'model', text: string }[]>([]);
-  const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
-
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-    
-    const userMsg = { role: 'user' as const, text: input };
-    setMessages(prev => [...prev, userMsg]);
-    setInput('');
-    setIsLoading(true);
-
-    const history = messages.map(m => ({
-      role: m.role,
-      parts: [{ text: m.text }]
-    }));
-
-    const response = await fastAIChat(input, history);
-    setMessages(prev => [...prev, { role: 'model', text: response || 'Erro ao processar.' }]);
-    setIsLoading(false);
-  };
-
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div 
-          initial={{ opacity: 0, x: 300 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 300 }}
-          className="fixed right-0 top-0 bottom-0 w-full md:w-[400px] bg-white border-l border-zinc-200 shadow-2xl z-50 flex flex-col"
-        >
-          <div className="p-4 border-b border-zinc-100 flex items-center justify-between bg-zinc-900 text-white">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center">
-                <Zap className="w-5 h-5 text-zinc-900" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm">Fast AI</h3>
-                <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Gemini 2.5 Flash Lite</p>
-              </div>
-            </div>
-            <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-6 bg-zinc-50">
-            {messages.length === 0 && (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-zinc-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                  <MessageSquare className="w-8 h-8 text-zinc-400" />
-                </div>
-                <h4 className="text-zinc-900 font-bold mb-2">Respostas Rápidas</h4>
-                <p className="text-sm text-zinc-500 px-8 leading-relaxed">
-                  Pergunte sobre os dados da OAB e Faculdades de SC.
-                </p>
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[90%] p-4 rounded-2xl text-sm shadow-sm ${
-                  m.role === 'user' 
-                    ? 'bg-zinc-900 text-white rounded-tr-none' 
-                    : 'bg-white border border-zinc-200 text-zinc-800 rounded-tl-none'
-                }`}>
-                  <div className="markdown-body prose prose-sm max-w-none prose-zinc dark:prose-invert">
-                    <Markdown>{m.text}</Markdown>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {isLoading && (
-              <div className="flex justify-start">
-                <div className="bg-white border border-zinc-200 p-4 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-3">
-                  <Loader2 className="w-4 h-4 animate-spin text-zinc-400" />
-                  <span className="text-xs text-zinc-500 font-bold uppercase tracking-widest">Processando...</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="p-6 border-t border-zinc-100 bg-white">
-            <div className="flex gap-3">
-              <input 
-                type="text" 
-                placeholder="Pergunte algo..."
-                className="flex-1 bg-zinc-100 border-none rounded-2xl px-5 py-3 text-sm focus:ring-2 focus:ring-zinc-900/10 outline-none transition-all"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              />
-              <button 
-                onClick={handleSend}
-                disabled={isLoading}
-                className="p-3 bg-zinc-900 text-white rounded-2xl hover:bg-zinc-800 disabled:opacity-50 transition-all shadow-lg shadow-zinc-900/10"
-              >
-                <Send className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 };
 
@@ -496,12 +383,44 @@ const Summary = () => {
   );
 };
 
-const GroupedTable = ({ data, type }: { data: Entity[], type: 'OAB' | 'Faculdade' }) => {
+type SortConfig = {
+  key: keyof Entity | null;
+  direction: 'asc' | 'desc';
+};
+
+const GroupedTable = ({ data, type, onViewOnMap }: { data: Entity[], type: 'OAB' | 'Faculdade', onViewOnMap: (id: string) => void }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedContact, setSelectedContact] = useState<Entity | null>(null);
   const [selectedDetails, setSelectedDetails] = useState<Entity | null>(null);
+  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: null, direction: 'asc' });
   
-  const filteredData = data.filter(item => 
+  const handleSort = (key: keyof Entity) => {
+    let direction: 'asc' | 'desc' = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const sortedData = React.useMemo(() => {
+    let sortableData = [...data];
+    if (sortConfig.key !== null) {
+      sortableData.sort((a, b) => {
+        const aValue = a[sortConfig.key as keyof Entity] || '';
+        const bValue = b[sortConfig.key as keyof Entity] || '';
+        if (aValue < bValue) {
+          return sortConfig.direction === 'asc' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'asc' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableData;
+  }, [data, sortConfig]);
+
+  const filteredData = sortedData.filter(item => 
     item.tipo === type &&
     (item.instituicao.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.cidade.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -597,11 +516,51 @@ const GroupedTable = ({ data, type }: { data: Entity[], type: 'OAB' | 'Faculdade
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-zinc-50/50 border-b border-zinc-100">
-                    <th className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Localização</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Instituição</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Responsável</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Contatos</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Status</th>
+                    <th 
+                      className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => handleSort('cidade')}
+                    >
+                      <div className="flex items-center gap-2">
+                        Localização
+                        {sortConfig.key === 'cidade' ? (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-50" />}
+                      </div>
+                    </th>
+                    <th 
+                      className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => handleSort('instituicao')}
+                    >
+                      <div className="flex items-center gap-2">
+                        Instituição
+                        {sortConfig.key === 'instituicao' ? (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-50" />}
+                      </div>
+                    </th>
+                    <th 
+                      className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => handleSort('representante')}
+                    >
+                      <div className="flex items-center gap-2">
+                        Responsável
+                        {sortConfig.key === 'representante' ? (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-50" />}
+                      </div>
+                    </th>
+                    <th 
+                      className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => handleSort('email')}
+                    >
+                      <div className="flex items-center gap-2">
+                        Contatos
+                        {sortConfig.key === 'email' ? (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-50" />}
+                      </div>
+                    </th>
+                    <th 
+                      className="px-6 py-4 text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => handleSort('statusConfiabilidade')}
+                    >
+                      <div className="flex items-center gap-2">
+                        Status
+                        {sortConfig.key === 'statusConfiabilidade' ? (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-50" />}
+                      </div>
+                    </th>
                     <th className="px-6 py-4 text-right text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em]">Ações</th>
                   </tr>
                 </thead>
@@ -652,6 +611,13 @@ const GroupedTable = ({ data, type }: { data: Entity[], type: 'OAB' | 'Faculdade
                       </td>
                       <td className="px-6 py-5 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <button 
+                            onClick={() => onViewOnMap(item.id)}
+                            className="p-3 text-zinc-400 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all shadow-sm hover:shadow-md"
+                            title="Ver no Mapa"
+                          >
+                            <MapPin className="w-4 h-4" />
+                          </button>
                           <button 
                             onClick={() => setSelectedDetails(item)}
                             className="p-3 text-zinc-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm hover:shadow-md"
@@ -813,18 +779,60 @@ const RegionFilter = ({
   );
 };
 
-const MapView = ({ data }: { data: Entity[] }) => {
+const MapController = ({ selectedEntityId, data }: { selectedEntityId: string | null, data: Entity[] }) => {
+  const map = useMap();
+  
+  useEffect(() => {
+    if (selectedEntityId) {
+      const entity = data.find(d => d.id === selectedEntityId);
+      if (entity && entity.lat && entity.lng) {
+        map.flyTo([entity.lat, entity.lng], 14, { duration: 1.5 });
+      }
+    }
+  }, [selectedEntityId, data, map]);
+  
+  return null;
+};
+
+const MapView = ({ data, selectedEntityId }: { data: Entity[], selectedEntityId: string | null }) => {
   const mapCenter: [number, number] = [-27.2743, -50.4928]; // Center of SC
   
+  const createIcon = (entity: Entity, isSelected: boolean) => {
+    const isOAB = entity.tipo === 'OAB';
+    const bgColor = isOAB ? 'bg-indigo-600' : 'bg-emerald-600';
+    const ringColor = isOAB ? 'ring-indigo-600/30' : 'ring-emerald-600/30';
+    const scale = isSelected ? 'scale-150 z-[100]' : 'scale-100 z-10';
+    
+    // Show label for faculties
+    const labelHtml = isOAB ? '' : `<div class="absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap bg-white/90 backdrop-blur-sm px-2 py-1 rounded shadow-sm text-[10px] font-bold text-zinc-800 border border-zinc-200 pointer-events-none">${entity.instituicao}</div>`;
+
+    return L.divIcon({
+      className: 'custom-div-icon',
+      html: `
+        <div class="relative ${scale} transition-transform duration-300">
+          <div class="w-4 h-4 ${bgColor} rounded-full border-2 border-white shadow-md ring-4 ${ringColor}"></div>
+          ${labelHtml}
+        </div>
+      `,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+  };
+
   return (
     <div className="bg-white rounded-3xl border border-zinc-200 shadow-sm overflow-hidden h-[600px] relative z-0">
       <MapContainer center={mapCenter} zoom={7} style={{ height: '100%', width: '100%' }}>
+        <MapController selectedEntityId={selectedEntityId} data={data} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {data.filter(d => d.lat && d.lng).map(item => (
-          <Marker key={item.id} position={[item.lat!, item.lng!]}>
+          <Marker 
+            key={item.id} 
+            position={[item.lat!, item.lng!]}
+            icon={createIcon(item, item.id === selectedEntityId)}
+          >
             <Popup>
               <div className="p-1">
                 <div className="font-bold text-sm mb-1">{item.instituicao}</div>
@@ -848,7 +856,12 @@ const MapView = ({ data }: { data: Entity[] }) => {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'oab' | 'faculdades' | 'plan' | 'map'>('oab');
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
+
+  const handleViewOnMap = (id: string) => {
+    setSelectedEntityId(id);
+    setActiveTab('map');
+  };
 
   // Filter Logic
   const allRegions = Array.from(new Set(masterData.map(d => d.macrorregiao))).sort();
@@ -916,16 +929,6 @@ export default function App() {
             Mapa
           </button>
         </nav>
-
-        <div className="p-8 border-t border-zinc-100 space-y-3">
-          <button 
-            onClick={() => setIsChatOpen(true)}
-            className="w-full flex items-center justify-center gap-3 px-5 py-5 bg-amber-50 text-amber-700 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-100 transition-all border border-amber-200/50 shadow-xl shadow-amber-500/5"
-          >
-            <Zap className="w-5 h-5" />
-            Fast AI
-          </button>
-        </div>
       </aside>
 
       {/* Main Content */}
@@ -955,12 +958,6 @@ export default function App() {
                 <div className="text-[10px] font-black text-zinc-300 uppercase mb-2 tracking-[0.3em]">Última Auditoria</div>
                 <div className="text-sm font-black text-zinc-900">26 FEV 2026, 09:01</div>
               </div>
-              <button 
-                onClick={() => setIsChatOpen(true)}
-                className="lg:hidden p-4 bg-zinc-900 text-white rounded-2xl shadow-2xl"
-              >
-                <Zap className="w-6 h-6" />
-              </button>
             </div>
           </div>
         </header>
@@ -1020,10 +1017,10 @@ export default function App() {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
           >
-            {activeTab === 'oab' && <GroupedTable data={filteredMasterData} type="OAB" />}
-            {activeTab === 'faculdades' && <GroupedTable data={filteredMasterData} type="Faculdade" />}
+            {activeTab === 'oab' && <GroupedTable data={filteredMasterData} type="OAB" onViewOnMap={handleViewOnMap} />}
+            {activeTab === 'faculdades' && <GroupedTable data={filteredMasterData} type="Faculdade" onViewOnMap={handleViewOnMap} />}
             {activeTab === 'plan' && <ActionPlan />}
-            {activeTab === 'map' && <MapView data={filteredMasterData} />}
+            {activeTab === 'map' && <MapView data={filteredMasterData} selectedEntityId={selectedEntityId} />}
           </motion.div>
         </AnimatePresence>
 
@@ -1039,9 +1036,6 @@ export default function App() {
           </p>
         </footer>
       </main>
-
-      {/* Fast AI Chatbot Sidebar */}
-      <FastAIChat isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
     </div>
   );
 }
